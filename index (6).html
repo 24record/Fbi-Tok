@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FBI Tok - Ganhe dinheiro com anúncios</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: #000; color: #fff; overflow: hidden; }
+        .screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0a0c12; z-index: 10; overflow-y: auto; padding: 20px; }
+        .hidden { display: none; }
+        .auth-container { max-width: 400px; margin: 60px auto; background: rgba(20,25,40,0.9); backdrop-filter: blur(10px); border-radius: 40px; padding: 30px; text-align: center; border: 1px solid #0af; }
+        .logo-auth { font-size: 50px; font-weight: 800; background: linear-gradient(135deg,#fff,#0af); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .input-group input { width: 100%; padding: 14px; border-radius: 50px; border: none; background: #1e1e2e; color: white; margin: 8px 0; }
+        .btn { background: linear-gradient(90deg,#0af,#0066cc); border: none; padding: 12px 25px; border-radius: 50px; color: white; font-weight: bold; cursor: pointer; margin: 5px; }
+        .btn-outline { background: transparent; border: 1px solid #0af; }
+        #app { display: none; flex-direction: column; height: 100vh; background: #05070c; }
+        .header { background: #0a0e1a; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #0af; }
+        .logo-small { font-size: 24px; font-weight: bold; background: linear-gradient(45deg,#fff,#0af); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .coins { background: #ffaa00; color: #000; padding: 4px 12px; border-radius: 40px; font-weight: bold; }
+        .menu { display: flex; justify-content: space-around; background: #0a0e1a; padding: 8px; border-top: 1px solid #1e2a3a; }
+        .menu button { background: none; border: none; color: #aaa; font-size: 16px; padding: 8px 16px; border-radius: 40px; cursor: pointer; }
+        .menu button.active { background: #0af; color: white; }
+        .feed { flex: 1; overflow-y: auto; padding: 16px; }
+        .card { background: #12121c; border-radius: 28px; margin-bottom: 20px; padding: 16px; border: 1px solid #2a2a3a; }
+        .fbi-card { border: 2px solid #ffaa00; background: linear-gradient(145deg,#1a1a2e,#0a0a1a); }
+        .video-preview { background: #0a0a12; height: 200px; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; position: relative; }
+        .ad-container { background: linear-gradient(135deg,#1a2a3a,#0a1a2a); border: 2px solid #ff6600; text-align: center; padding: 20px; border-radius: 28px; margin-bottom: 20px; }
+        .ad-btn { background: #ff6600; color: white; border: none; padding: 10px 20px; border-radius: 40px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .user-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .user-name { font-weight: bold; color: #0af; }
+        .fbi-badge { background: #ffaa00; color: #000; font-size: 11px; padding: 2px 8px; border-radius: 30px; margin-left: 8px; }
+        .likes { background: #1e1e2a; padding: 4px 12px; border-radius: 40px; cursor: pointer; }
+        .views { font-size: 13px; color: #aaa; margin: 8px 0; }
+        .post-area, .ranking, .withdraw-area { background: #0e0e18; border-radius: 28px; padding: 16px; margin-bottom: 20px; }
+        .post-input, .post-url { width: 100%; padding: 12px; border-radius: 50px; background: #1e1e2a; border: none; color: white; margin-bottom: 10px; }
+        .ranking-item { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #2a2a3a; }
+        .ad-earn-btn { background: #ff6600; width: 100%; padding: 12px; border-radius: 50px; font-weight: bold; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div id="authScreen" class="screen">
+    <div class="auth-container">
+        <div class="logo-auth">💰 FBI Tok</div>
+        <div id="authTitle">Criar conta</div>
+        <div class="input-group"><input type="text" id="authUser" placeholder="Nome de usuário"></div>
+        <div class="input-group"><input type="password" id="authPass" placeholder="Senha"></div>
+        <button id="authActionBtn" class="btn">Cadastrar</button>
+        <div class="switch-text">Já tem conta? <span id="switchToLogin">Faça login</span></div>
+    </div>
+</div>
+
+<div id="app">
+    <div class="header">
+        <div class="logo-small">🔴 FBI Tok Ads</div>
+        <div class="coins" id="coinsDisplay">💰 0 moedas</div>
+    </div>
+    <div class="menu">
+        <button id="feedBtn" class="active">📱 Feed</button>
+        <button id="postBtn">🎬 Postar</button>
+        <button id="rankingBtn">🏆 Ranking</button>
+        <button id="perfilBtn">👤 Perfil</button>
+        <button id="adsBtn">📺 Ganhar</button>
+    </div>
+    <div class="feed" id="feedContainer"></div>
+</div>
+
+<script>
+    // ========== SISTEMA DE DADOS ==========
+    let currentUser = null;
+    let users = [];
+    let videos = [];
+    let adImpressions = 0;      // contagem de anúncios exibidos (para receita)
+    const ADS_REVENUE_PER_VIEW = 0.05;  // cada anúncio assistido gera 0.05 moedas para o app (dono)
+    const USER_EARN_PER_AD = 0.02;      // usuário ganha 0.02 moedas por assistir anúncio voluntário
+
+    function loadData() {
+        const storedUsers = localStorage.getItem("fbitok_users_ads");
+        const storedVideos = localStorage.getItem("fbitok_videos_ads");
+        if (storedUsers) users = JSON.parse(storedUsers);
+        else {
+            users = [{
+                username: "FBI_OFICIAL",
+                password: "fbi123",
+                coins: 10000,
+                isFBI: true,
+                videos: [],
+                totalEarned: 0
+            }];
+            saveUsers();
+        }
+        if (storedVideos) videos = JSON.parse(storedVideos);
+        else {
+            videos = [
+                { id: 1, userId: "FBI_OFICIAL", title: "🔥 Como ganhar dinheiro com anúncios no FBI Tok", url: "#", likes: 15700, views: 89000, timestamp: Date.now() },
+                { id: 2, userId: "FBI_OFICIAL", title: "Passo a passo para monetizar", url: "#", likes: 9800, views: 45000, timestamp: Date.now() },
+                { id: 3, userId: "Criador1", title: "Meu primeiro vídeo", url: "#", likes: 3400, views: 12000, timestamp: Date.now() }
+            ];
+            const fbiUser = users.find(u => u.username === "FBI_OFICIAL");
+            if (fbiUser) fbiUser.videos = [1,2];
+            saveVideos();
+            saveUsers();
+        }
+    }
+    function saveUsers() { localStorage.setItem("fbitok_users_ads", JSON.stringify(users)); }
+    function saveVideos() { localStorage.setItem("fbitok_videos_ads", JSON.stringify(videos)); }
+
+    function formatNumber(n) {
+        if (n >= 1e6) return (n/1e6).toFixed(1) + "M";
+        if (n >= 1e3) return (n/1e3).toFixed(0) + "K";
+        return n.toString();
+    }
+
+    // ========== ANÚNCIOS E GANHOS ==========
+    function showAdEarnButton() {
+        const container = document.getElementById("feedContainer");
+        if (!container) return;
+        const adBtn = document.createElement("div");
+        adBtn.className = "ad-container";
+        adBtn.innerHTML = `
+            <span style="font-size:30px;">📺💰</span>
+            <h3>Assista um anúncio e ganhe moedas!</h3>
+            <p>Você recebe ${USER_EARN_PER_AD} moedas por anúncio.</p>
+            <button id="watchAdBtn" class="ad-btn">🎬 Assistir anúncio (5s)</button>
+        `;
+        container.appendChild(adBtn);
+        document.getElementById("watchAdBtn")?.addEventListener("click", () => {
+            if (!currentUser) return;
+            // Simula assistir anúncio
+            alert("📺 Anúncio exibido: 'FBI Tok - O melhor app para ganhar dinheiro'");
+            currentUser.coins += USER_EARN_PER_AD;
+            // O dono do app (FBI_OFICIAL) também ganha
+            const owner = users.find(u => u.username === "FBI_OFICIAL");
+            if (owner) owner.coins += ADS_REVENUE_PER_VIEW;
+            saveUsers();
+            document.getElementById("coinsDisplay").innerHTML = `💰 ${Math.floor(currentUser.coins)} moedas`;
+            renderCurrentView();
+        });
+    }
+
+    // ========== RENDERIZAÇÃO DO FEED COM ANÚNCIOS ENTRE VÍDEOS ==========
+    let lastAdPosition = 0;
+    function renderFeed() {
+        const container = document.getElementById("feedContainer");
+        if (!container) return;
+        let sorted = [...videos].sort((a,b) => {
+            let aIsFBI = (users.find(u => u.username === a.userId)?.isFBI) ? 1 : 0;
+            let bIsFBI = (users.find(u => u.username === b.userId)?.isFBI) ? 1 : 0;
+            if (aIsFBI !== bIsFBI) return bIsFBI - aIsFBI;
+            return b.views - a.views;
+        });
+        container.innerHTML = "";
+        let adCounter = 0;
+        for (let i = 0; i < sorted.length; i++) {
+            const v = sorted[i];
+            const user = users.find(u => u.username === v.userId);
+            const isFBI = user?.isFBI || false;
+            const card = document.createElement("div");
+            card.className = `card ${isFBI ? 'fbi-card' : ''}`;
+            card.innerHTML = `
+                <div class="video-preview">
+                    <span style="font-size:30px;">🎬</span>
+                    <div>${v.title}</div>
+                    <div class="views">👁️ ${formatNumber(v.views)}</div>
+                </div>
+                <div class="user-row">
+                    <div><span class="user-name">@${v.userId}</span> ${isFBI ? '<span class="fbi-badge">🔴 FBI</span>' : ''}</div>
+                    <div class="likes" data-id="${v.id}">❤️ ${formatNumber(v.likes)}</div>
+                </div>
+                <div class="views">💰 Ganhos do criador: ${Math.floor(v.views * 0.002)} moedas</div>
+                <button class="btn-outline" data-id="${v.id}" style="width:100%; margin-top:8px;">▶️ Assistir (simular view)</button>
+            `;
+            container.appendChild(card);
+            adCounter++;
+            // Insere anúncio a cada 3 vídeos
+            if (adCounter % 3 === 0 && i !== sorted.length-1) {
+                const adDiv = document.createElement("div");
+                adDiv.className = "ad-container";
+                adDiv.innerHTML = `
+                    <span style="font-size:25px;">📢 ANÚNCIO</span>
+                    <p>Patrocinador: FBI Tok Premium</p>
+                    <button class="ad-btn watch-feed-ad" data-adindex="${i}">🎬 Assistir e ganhar 0.02 moedas</button>
+                `;
+                container.appendChild(adDiv);
+            }
+        }
+        // Adiciona botão de anúncio extra no final
+        showAdEarnButton();
+
+        // Eventos de like
+        document.querySelectorAll('.likes').forEach(el => {
+            el.addEventListener('click', (e) => {
+                let id = parseInt(el.getAttribute('data-id'));
+                let video = videos.find(v => v.id === id);
+                if (video) {
+                    video.likes++;
+                    const videoUser = users.find(u => u.username === video.userId);
+                    if (videoUser) videoUser.coins += 0.5;
+                    if (currentUser && currentUser.username === videoUser.username)
+                        document.getElementById("coinsDisplay").innerHTML = `💰 ${Math.floor(currentUser.coins)} moedas`;
+                    saveVideos(); saveUsers();
+                    renderFeed();
+                }
+            });
+        });
+        // Eventos de assistir vídeo (simular view)
+        document.querySelectorAll('.btn-outline[data-id]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                let id = parseInt(btn.getAttribute('data-id'));
+                let video = videos.find(v => v.id === id);
+                if (video) {
+                    video.views++;
+                    const videoUser = users.find(u => u.username === video.userId);
+                    if (videoUser) videoUser.coins += 0.002;
+                    if (currentUser && currentUser.username === videoUser.username)
+                        document.getElementById("coinsDisplay").innerHTML = `💰 ${Math.floor(currentUser.coins)} moedas`;
+                    saveVideos(); saveUsers();
+                    renderFeed();
+                    alert(`Você assistiu: ${video.title}\nO criador ganhou 0.002 moedas.`);
+                }
+            });
+        });
+        // Eventos de anúncios no feed
+        document.querySelectorAll('.watch-feed-ad').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!currentUser) return;
+                currentUser.coins += USER_EARN_PER_AD;
+                const owner = users.find(u => u.username === "FBI_OFICIAL");
+                if (owner) owner.coins += ADS_REVENUE_PER_VIEW;
+                saveUsers();
+                document.getElementById("coinsDisplay").innerHTML = `💰 ${Math.floor(currentUser.coins)} moedas`;
+                alert("✅ Você assistiu ao anúncio e ganhou moedas!");
+                renderFeed();
+            });
+        });
+    }
+
+    // ========== POSTAR VÍDEO ==========
+    function postVideo(title, url) {
+        if (!currentUser) return;
+        const newId = Date.now();
+        videos.unshift({ id: newId, userId: currentUser.username, title, url, likes: 0, views: 0, timestamp: Date.now() });
+        currentUser.videos.push(newId);
+        saveVideos(); saveUsers();
+        renderFeed();
+        alert("Vídeo postado! Agora compartilhe para ganhar visualizações e moedas.");
+    }
+
+    // ========== RANKING ==========
+    function renderRanking() {
+        const container = document.getElementById("feedContainer");
+        const sorted = [...users].sort((a,b) => b.coins - a.coins);
+        container.innerHTML = `<div class="ranking"><h3>🏆 Ranking de Criadores (moedas)</h3>${sorted.map((u,idx) => `<div class="ranking-item"><span>${idx+1}. @${u.username} ${u.isFBI ? '🔴 FBI' : ''}</span><span>💰 ${Math.floor(u.coins)} moedas</span></div>`).join('')}</div>`;
+    }
+
+    // ========== PERFIL COM SAQUE ==========
+    function renderPerfil() {
+        if (!currentUser) return;
+        const userVideos = videos.filter(v => v.userId === currentUser.username);
+        let totalViews = userVideos.reduce((acc,v) => acc + v.views, 0);
+        let totalLikes = userVideos.reduce((acc,v) => acc + v.likes, 0);
+        const container = document.getElementById("feedContainer");
+        container.innerHTML = `
+            <div class="card" style="text-align:center;">
+                <h2>@${currentUser.username} ${currentUser.isFBI ? '🔴 FBI OFICIAL' : ''}</h2>
+                <p>💰 Moedas: ${Math.floor(currentUser.coins)}</p>
+                <p>📹 Vídeos: ${userVideos.length}</p>
+                <p>👁️ Total views: ${formatNumber(totalViews)}</p>
+                <p>❤️ Total likes: ${formatNumber(totalLikes)}</p>
+                <div class="withdraw-area">
+                    <h3>💸 Sacar dinheiro real</h3>
+                    <p>1 moeda = R$0,001 (simulado)</p>
+                    <p>Saldo em reais: R$ ${(currentUser.coins * 0.001).toFixed(2)}</p>
+                    <button id="withdrawBtn" class="btn">Solicitar saque (Paypal)</button>
+                </div>
+                <button id="logoutBtn" class="btn-outline">Sair da conta</button>
+            </div>
+            <h3>Meus vídeos:</h3>
+            ${userVideos.map(v => `<div class="card"><b>${v.title}</b><br>👁️ ${formatNumber(v.views)}  ❤️ ${formatNumber(v.likes)}<br>💰 Ganhos: ${Math.floor(v.views * 0.002)} moedas</div>`).join('')}
+        `;
+        document.getElementById("logoutBtn")?.addEventListener("click", () => {
+            currentUser = null;
+            document.getElementById("app").style.display = "none";
+            document.getElementById("authScreen").classList.remove("hidden");
+            renderAuthScreen();
+        });
+        document.getElementById("withdrawBtn")?.addEventListener("click", () => {
+            alert("✅ Simulação de saque: Você solicitou R$ " + (currentUser.coins * 0.001).toFixed(2) + " via PayPal. (Em produção real, isso seria integrado com uma API de pagamento)");
+        });
+    }
+
+    // ========== TELA "GANHAR" (Assistir anúncios voluntariamente) ==========
+    function renderAdsEarn() {
+        const container = document.getElementById("feedContainer");
+        container.innerHTML = `
+            <div class="ad-container" style="text-align:center;">
+                <h2>💰 Ganhe moedas assistindo anúncios</h2>
+                <p>Cada anúncio assistido = ${USER_EARN_PER_AD} moedas.</p>
+                <button id="watchAdMultiple" class="ad-earn-btn">🎬 Assistir 1 anúncio agora</button>
+                <p style="margin-top:20px;">Seus ganhos totais: ${Math.floor(currentUser?.coins || 0)} moedas</p>
+                <p>Converta em dinheiro real na seção Perfil.</p>
+            </div>
+        `;
+        document.getElementById("watchAdMultiple")?.addEventListener("click", () => {
+            if (!currentUser) return;
+            currentUser.coins += USER_EARN_PER_AD;
+            const owner = users.find(u => u.username === "FBI_OFICIAL");
+            if (owner) owner.coins += ADS_REVENUE_PER_VIEW;
+            saveUsers();
+            document.getElementById("coinsDisplay").innerHTML = `💰 ${Math.floor(currentUser.coins)} moedas`;
+            alert("Você ganhou " + USER_EARN_PER_AD + " moedas!");
+            renderAdsEarn(); // atualiza o valor exibido
+        });
+    }
+
+    function renderCurrentView() {
+        const active = document.querySelector(".menu button.active")?.id;
+        if (active === "feedBtn") renderFeed();
+        else if (active === "postBtn") showPost();
+        else if (active === "rankingBtn") renderRanking();
+        else if (active === "perfilBtn") renderPerfil();
+        else if (active === "adsBtn") renderAdsEarn();
+        else renderFeed();
+    }
+
+    function showPost() {
+        const container = document.getElementById("feedContainer");
+        container.innerHTML = `
+            <div class="post-area">
+                <h3>Postar novo vídeo</h3>
+                <input type="text" id="videoTitle" class="post-input" placeholder="Título">
+                <input type="text" id="videoUrl" class="post-url" placeholder="Link do vídeo (qualquer URL)">
+                <button id="confirmPostBtn" class="btn">Publicar e ganhar moedas</button>
+            </div>
+        `;
+        document.getElementById("confirmPostBtn")?.addEventListener("click", () => {
+            let title = document.getElementById("videoTitle").value.trim();
+            let url = document.getElementById("videoUrl").value.trim();
+            if (!title) return alert("Digite um título");
+            postVideo(title, url || "#");
+            showFeed();
+        });
+        setActiveMenu("postBtn");
+    }
+    function showFeed() { renderFeed(); setActiveMenu("feedBtn"); }
+    function showRanking() { renderRanking(); setActiveMenu("rankingBtn"); }
+    function showPerfil() { renderPerfil(); setActiveMenu("perfilBtn"); }
+    function showAdsEarn() { renderAdsEarn(); setActiveMenu("adsBtn"); }
+
+    function setActiveMenu(activeId) {
+        ["feedBtn","postBtn","rankingBtn","perfilBtn","adsBtn"].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove("active");
+        });
+        document.getElementById(activeId).classList.add("active");
+    }
+
+    // ========== AUTENTICAÇÃO ==========
+    function renderAuthScreen() {
+        const isLogin = document.getElementById("authTitle").innerText === "Login";
+        document.getElementById("authActionBtn").innerText = isLogin ? "Entrar" 
